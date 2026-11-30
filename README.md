@@ -1,110 +1,98 @@
 # ValidaDocumento
 
-Projeto `ValidaDocumento` é uma biblioteca que fornece métodos para validação, formatação e manipulação de documentos brasileiros (CPF e CNPJ).
+Biblioteca **.NET 10** estruturada em **Domain-Driven Design (DDD)** e desenvolvida com **Test-Driven Development (TDD)** para validação, formatação e manipulação de documentos brasileiros (**CPF** e **CNPJ**).
 
-## Funcionalidades
-
-- ✅ Validação de CPF e CNPJ com base nos dígitos verificadores.
-- ✅ Formatação de CPF e CNPJ.
-- ✅ Remoção de formatação de CPF e CNPJ.
+Distribuída como pacote NuGet via **GitHub Packages** (`ValidaDocumento`).
 
 ---
 
-## Classes e Métodos
+## Arquitetura (DDD)
 
-### Verificador
-Classe responsável por implementar a validação de CPF e CNPJ.
-
-#### Métodos
-
-##### `VerificadorCpf(string cpf)`
-
-Verifica se um CPF informado é válido.
-
-- **Parâmetro**: 
-    - `cpf` - Número do CPF no formato `string`.
-- **Retorno**: 
-    - `bool` - `true` se for válido, `false` se for inválido.
-- **Exceção**: 
-    - `ValidationException` - Lançada quando o CPF é inválido ou contém erros.
-
-##### `VerificadorCnpj(string cnpj)`
-
-Verifica se um CNPJ informado é válido.
-
-- **Parâmetro**: 
-    - `cnpj` - Número do CNPJ no formato `string`.
-- **Retorno**: 
-    - `bool` - `true` se for válido, `false` se for inválido.
-- **Exceção**: 
-    - `ValidationException` - Lançada quando o CNPJ é inválido ou contém erros.
+```
+ValidaDocumento
+├── Domain
+│   ├── ValueObjects/   # Cpf e Cnpj (imutáveis, validação de formato e dígitos verificadores)
+│   ├── Services/       # CalculadorDigitoVerificador (cálculo módulo 11)
+│   └── Exceptions/     # DocumentoInvalidoException
+├── Application
+│   ├── Interfaces/     # IDocumentoService
+│   └── Services/       # DocumentoService
+└── Infrastructure
+    └── DependencyInjection/ # AddValidaDocumento() para Microsoft.Extensions.DependencyInjection
+```
 
 ---
 
-### Formatar
-Classe responsável por formatar e desformatar documentos.
+## Instalação (GitHub Packages)
 
-#### Métodos
+Adicione a fonte do GitHub Packages (caso ainda não tenha configurado):
 
-##### `FormatarCPF(string cpf)`
+```bash
+dotnet nuget add source https://nuget.pkg.github.com/Dr141/index.json \
+  --name github-dr141 \
+  --username <SEU_USUARIO_GITHUB> \
+  --password <SEU_PERSONAL_ACCESS_TOKEN> \
+  --store-password-in-clear-text
+```
 
-Formata um CPF no padrão `000.000.000-00`.
+Instale o pacote no seu projeto:
 
-- **Parâmetro**: 
-    - `cpf` - Número do CPF no formato `string`.
-- **Retorno**: 
-    - `string` - CPF formatado.
-- **Exceção**: 
-    - `ValidationException` - Lançada se o CPF for inválido.
-
-##### `FormatarCNPJ(string cnpj)`
-
-Formata um CNPJ no padrão `00.000.000/0000-00`.
-
-- **Parâmetro**: 
-    - `cnpj` - Número do CNPJ no formato `string`.
-- **Retorno**: 
-    - `string` - CNPJ formatado.
-- **Exceção**: 
-    - `ValidationException` - Lançada se o CNPJ for inválido.
-
-##### `RemoverFormatacao(string documento)`
-
-Remove a formatação de CPF ou CNPJ.
-
-- **Parâmetro**: 
-    - `documento` - Número do CPF ou CNPJ no formato `string`.
-- **Retorno**: 
-    - `string` - Documento sem formatação.
+```bash
+dotnet add package ValidaDocumento
+```
 
 ---
 
-## Exemplo de Uso
+## Exemplos de Uso
+
+### 1. Usando Injeção de Dependência (`AddValidaDocumento` + `IDocumentoService`)
 
 ```csharp
-using Documentos.Extensoes;
+using Microsoft.Extensions.DependencyInjection;
+using ValidaDocumento.Application.Interfaces;
+using ValidaDocumento.Infrastructure.DependencyInjection;
 
-public class Exemplo
+var services = new ServiceCollection();
+services.AddValidaDocumento();
+
+using var provider = services.BuildServiceProvider();
+var documentoService = provider.GetRequiredService<IDocumentoService>();
+
+bool cpfValido = documentoService.ValidarCpf("529.982.247-25");
+bool cnpjValido = documentoService.ValidarCnpj("11.222.333/0001-81");
+
+string cpfFormatado = documentoService.FormatarCpf("52998224725");         // 529.982.247-25
+string cnpjLimpo = documentoService.RemoverFormatacaoCnpj("11.222.333/0001-81"); // 11222333000181
+```
+
+### 2. Usando os Value Objects de Domínio (`Cpf` e `Cnpj`)
+
+```csharp
+using ValidaDocumento.Domain.ValueObjects;
+
+var cpf = Cpf.Criar("52998224725");
+Console.WriteLine(cpf.Formatado);     // 529.982.247-25
+Console.WriteLine(cpf.SemFormatacao); // 52998224725
+
+if (Cnpj.TryCriar("11.222.333/0001-81", out var cnpj))
 {
-    public void ValidarDocumentos()
-    {
-        string cpf = "123.456.789-09";
-        string cnpj = "12.345.678/0001-95";
-
-        if (cpf.VerificadorCpf())
-        {
-            Console.WriteLine("CPF válido!");
-        }
-        
-        if (cnpj.VerificadorCnpj())
-        {
-            Console.WriteLine("CNPJ válido!");
-        }
-
-        string cpfFormatado = cpf.RemoverFormatacao();
-        Console.WriteLine($"CPF formatado: {cpfFormatado}");
-
-        string cnpjFormatado = cnpj.RemoverFormatacao();
-        Console.WriteLine($"CNPJ formatado: {cnpjFormatado}");
-    }
+    Console.WriteLine(cnpj!.Formatado);     // 11.222.333/0001-81
+    Console.WriteLine(cnpj.SemFormatacao);  // 11222333000181
 }
+```
+
+---
+
+## Build, Testes e Empacotamento
+
+```bash
+# Compilar e executar todos os testes unitários
+dotnet test -c Release --verbosity normal
+
+# Gerar pacote NuGet (.nupkg e .snupkg)
+dotnet pack Documentos/Documentos.csproj -c Release -o ./artifacts
+```
+
+### Publicação no GitHub Packages
+
+O workflow [.github/workflows/publish-nuget.yml](.github/workflows/publish-nuget.yml) executa restore, build, testes, empacotamento e publicação automática no GitHub Packages ao enviar uma tag `v*` (ex.: `git tag v2.0.0 && git push origin v2.0.0`) ou via execução manual (`workflow_dispatch`).
